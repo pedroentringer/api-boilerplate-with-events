@@ -1,0 +1,10 @@
+*LatteChat*
+Você pagou {{formattedValue}} com sucesso!
+
+Trasação: *{{transactionExternalReference}}*
+Data: *{{date}}*
+Valor Original: *{{formattedOriginalValue}}*
+
+Você pode ver mais detalhes no link: {{transactionUrl}}
+
+> Para consultas de atendimento ao cliente, entre em contato com o suporte ao cliente, através do e-mail {{supportEmail}}. Inclua seu código de referência {{transactionExternalReference}}.

@@ -1,0 +1,10 @@
+*LatteChat*
+Você pagou {{formattedValue}} successfully!
+
+Transaction: *{{transactionExternalReference}}*
+Date: *{{date}}*
+Original Value: *{{formattedOriginalValue}}*
+
+You can see more info on this website: {{transactionUrl}}
+
+> For customer service inquiries, please contact customer support at {{supportEmail}}. Please include your reference code {{transactionExternalReference}}.

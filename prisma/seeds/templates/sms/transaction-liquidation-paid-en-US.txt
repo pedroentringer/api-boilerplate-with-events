@@ -1,0 +1,5 @@
+LatteChat: You have received a transfer of {{formattedOriginalValue}}.
+
+Transaction: {{transactionExternalReference}}
+
+More info: {{transactionUrl}}

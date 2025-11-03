@@ -1,0 +1,56 @@
+diff --git a/node_modules/adminjs/lib/backend/utils/populator/populator.js b/node_modules/adminjs/lib/backend/utils/populator/populator.js
+index 02a10e6..3dc2393 100644
+--- a/node_modules/adminjs/lib/backend/utils/populator/populator.js
++++ b/node_modules/adminjs/lib/backend/utils/populator/populator.js
+@@ -1,20 +1,43 @@
+ import { populateProperty } from './populate-property.js';
++
+ /**
+  * @load ./populator.doc.md
+  * @param {Array<BaseRecord>} records
+  * @param context
+  * @new In version 3.3
+  */
+-export async function populator(records, context) {
++export async function populator(records, context, depth = 3) {
+   if (!records || !records.length) {
+     return records;
+   }
+-  const resourceDecorator = records[0].resource.decorate();
+-  const allProperties = Object.values(resourceDecorator.getFlattenProperties());
+-  const references = allProperties.filter(p => !!p.reference());
+-  await Promise.all(references.map(async propertyDecorator => {
+-    await populateProperty(records, propertyDecorator, context);
+-  }));
+-  return records;
++
++  async function populateRecursive(records, context, currentDepth) {
++    if (currentDepth === 0) return records;
++
++    const resourceDecorator = records[0].resource.decorate();
++    const allProperties = Object.values(resourceDecorator.getFlattenProperties());
++    const references = allProperties.filter(p => !!p.reference());
++
++    await Promise.all(
++      references.map(async propertyDecorator => {
++        await populateProperty(records, propertyDecorator, context);
++
++        // Obtém todos os registros recém-populados para o próximo nível
++        const nestedRecords = records
++          .map(record => record.populated[propertyDecorator.name()])
++          .flat()
++          .filter(nestedRecord => nestedRecord); // Filtra para evitar valores nulos
++
++        if (nestedRecords.length > 0) {
++          await populateRecursive(nestedRecords, context, currentDepth - 1);
++        }
++      })
++    );
++
++    return records;
++  }
++
++  return populateRecursive(records, context, depth);
+ }
++
+ export default populator;

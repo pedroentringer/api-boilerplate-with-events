@@ -1,0 +1,7 @@
+LatteChat: You paid {{formattedValue}}.
+
+Transaction: {{transactionExternalReference}}
+Date: {{date}}
+Original Value: {{formattedOriginalValue}}
+
+More info: {{transactionUrl}}

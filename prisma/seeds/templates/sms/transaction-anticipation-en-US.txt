@@ -1,0 +1,1 @@
+LatteChat: You have successfully requested the advance payment of {{value}}.

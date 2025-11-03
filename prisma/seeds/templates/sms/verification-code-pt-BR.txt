@@ -1,0 +1,1 @@
+LatteChat - Seu código de verificação é {{code}}

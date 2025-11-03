@@ -1,0 +1,2 @@
+*LatteChat*
+Você solicitou a antecipação de {{value}} com sucesso.

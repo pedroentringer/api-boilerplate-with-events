@@ -1,0 +1,9 @@
+*LatteChat*
+You sold {{formattedOriginalValue}} successfully!
+
+Transaction: *{{transactionExternalReference}}*
+Date: *{{date}}*
+
+You can see more info on this website: {{transactionUrl}}
+
+> For customer service inquiries, please contact customer support at {{supportEmail}}. Please include your reference code {{transactionExternalReference}}.

@@ -1,0 +1,620 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_NON_POOLING")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model SystemConfig {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  value String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}
+
+
+enum CompanyType {
+  COFFEE_SHOP
+  RESTAURANT
+  SUPERMARKET
+  CAR_GARAGE
+}
+
+model Company {
+  id                           Int                    @id @default(autoincrement())
+  externalReference            String                 @unique @default(uuid())
+  name                         String
+  type                         CompanyType            @default(COFFEE_SHOP)
+  fantasyName                  String
+  isActivated                  Boolean                @default(false)
+  ownerUser                    User                   @relation("CompanyOwnerUser", fields: [ownerUserId], references: [id])
+  ownerUserId                  Int
+  createdAt                    DateTime               @default(now())
+  updatedAt                    DateTime               @updatedAt
+  subsidiaryCompanies          CompanySubsidiary[]
+  companyConfig                CompanyConfig          @relation(fields: [companyConfigId], references: [id])
+  companyConfigId              Int @unique
+  eightyPercentPlanAlertSended Boolean                @default(false)
+  ninetyPercentPlanAlertSended Boolean                @default(false)
+  autoChangePlanAlertSended    Boolean                @default(false)
+  totalOrdersReceived          Int                    @default(0)
+
+  @@index([externalReference])
+  @@index([isActivated])
+}
+
+
+model CompanyConfig {
+  id Int @id @default(autoincrement())
+
+  logoUrl                                  String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  company   Company?
+}
+
+model CompanySubsidiary {
+  id                    Int                          @id @default(autoincrement())
+  externalReference     String                       @unique @default(uuid())
+  name                  String
+  registration                  String
+  address               Address                      @relation(fields: [addressId], references: [id])
+  addressId             Int
+  createdAt             DateTime                     @default(now())
+  updatedAt             DateTime                     @updatedAt
+  company               Company                      @relation(fields: [companyId], references: [id])
+  companyId             Int
+  customers             Customer[]
+  users                 CompanySubsidiaryOnUsers[]
+  extensions            ExtensionBySubsidiary[]
+  chats                 Chat[]
+
+  @@index([companyId])
+  @@index([externalReference])
+  webhooks Webhooks[]
+  automationCondition AutomationCondition[]
+  templates Template[]
+}
+
+model CompanySubsidiaryOnUsers {
+  user                User              @relation("CompanySubsidiaryOnUsers_user", fields: [userId], references: [id])
+  userId              Int
+  companySubsidiary   CompanySubsidiary @relation(fields: [companySubsidiaryId], references: [id])
+  companySubsidiaryId Int
+  assignedAt          DateTime          @default(now())
+  assignedByUser      User              @relation("CompanySubsidiaryOnUsers_assigned", fields: [assignedByUserId], references: [id])
+  assignedByUserId    Int
+
+  @@id([userId, companySubsidiaryId])
+}
+
+model UserAccess {
+  id             Int      @id @default(autoincrement())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         Int
+  browserName    String?
+  browserVersion String?
+  systemName     String?
+  systemVersion  String?
+  deviceName     String?
+  deviceModel    String?
+  deviceType     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+}
+
+enum UserRole {
+  USER
+  MANAGER
+  SYSTEM_ADMIN
+}
+
+model User {
+  id                        Int      @id @default(autoincrement())
+  externalReference         String   @unique @default(cuid())
+  activated                 Boolean   @default(false)
+  firstName                 String
+  lastName                  String
+  email                     String   @unique
+  phone                     String?
+  password                  String
+  role                      UserRole @default(USER)
+  preferredLanguage         String?
+
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  apiTokens               ApiToken[]
+  files                   File[]
+  personalInfo            UserPersonalInfo[]
+  addresses               UserAddress[]
+  refreshPasswordToken    UserRefreshPasswordToken[]
+  companySubsidiaryOnUsers CompanySubsidiaryOnUsers[] @relation("CompanySubsidiaryOnUsers_user")
+  companySubsidiaryOnUsersAssignedByMe CompanySubsidiaryOnUsers[] @relation("CompanySubsidiaryOnUsers_assigned")
+
+  @@index([email])
+  @@index([phone])
+  companies Company[] @relation("CompanyOwnerUser")
+  accessHistory UserAccess[]
+  extensionBySubsidiary ExtensionBySubsidiary[]
+  chatAssignedUsers ChatAssignedUsers[]
+  chatMessages ChatMessage[]
+}
+
+model UserRefreshPasswordToken {
+  id          Int     @id @default(autoincrement())
+  token       String  @unique @default(cuid())
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      Int
+  hasBeenUsed Boolean @default(false)
+
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([token])
+}
+
+enum VerificationCodeType {
+  EMAIL
+  PHONE
+}
+
+model VerificationCode {
+  id String @id @default(cuid())
+
+  type      VerificationCodeType
+  target    String
+  code      String
+  expiresAt DateTime
+  verified  Boolean              @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([target, code])
+}
+
+model File {
+  id                Int    @id @default(autoincrement())
+  externalReference String @unique @default(cuid())
+  userId            Int
+
+  originalName String @default("")
+  provider     String
+  bucket       String
+  key          String
+  size         Float  @default(0)
+  mimeType     String @default("")
+
+  isPublic Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([externalReference])
+  @@index([provider])
+  @@index([provider, bucket])
+  @@index([provider, bucket, key])
+}
+
+model Currency {
+  id   Int    @id @default(autoincrement())
+  code String @unique
+  name String
+
+  activated Boolean @default(true)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  countries Country[]
+
+  @@index([code])
+  @@index([name])
+}
+
+model Country {
+  id                Int    @id @default(autoincrement())
+  code              String @unique
+  shortCode         String
+  fullName          String
+  phoneBase         String
+  preferredLanguage String
+  defaultCurrencyId Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  defaultCurrency   Currency           @relation(fields: [defaultCurrencyId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  addresses         Address[]
+  usersPersonalInfo UserPersonalInfo[]
+
+  @@index([code])
+  @@index([fullName])
+  @@index([phoneBase])
+}
+
+model Address {
+  id           Int     @id @default(autoincrement())
+  street       String
+  countryId    Int
+  state        String
+  city         String
+  postalCode   String
+  number       String
+  neighborhood String
+  complement   String?
+
+  latitude       Float?
+  longitude      Float?
+  coordsProvider String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  country    Country       @relation(fields: [countryId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  customers  Customer[]
+  usersPivot UserAddress[]
+  companySubsidiaries CompanySubsidiary[]
+
+  @@unique([countryId, state, city, postalCode, neighborhood, number, street])
+  @@index([countryId])
+  @@index([state])
+  @@index([city])
+  @@index([state, city])
+  @@index([countryId, state])
+  @@index([countryId, state, city])
+  @@index([countryId, state, city, postalCode, neighborhood, number, street])
+}
+
+model UserAddress {
+  id     Int  @id @default(autoincrement())
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  addressId Int
+  address   Address @relation(fields: [addressId], references: [id])
+
+  origin String @default("app")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model UserPersonalInfo {
+  id     Int  @id @default(autoincrement())
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  document     String
+  documentType String
+  countryId    Int
+  country      Country @relation(fields: [countryId], references: [id])
+  origin       String  @default("app")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ApiToken {
+  id     String  @id @default(cuid())
+  name   String
+  active Boolean @default(true)
+
+  isSandbox Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdByUserId Int
+  createdByUser   User @relation(fields: [createdByUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+}
+
+enum ExtensionCategory {
+  SOCIAL
+  ECOMMERCE
+  PDV
+  LOGISTIC
+  SHORT
+}
+
+model Extension {
+  id                       Int                     @id @default(autoincrement())
+  slug                     String                  @unique
+  name                     String
+  logo                     String
+  description              String
+  hasCustomPageInstallation Boolean                @default(false)
+  hasCustomPageEditing     Boolean                 @default(false)
+  helpURL                  String?
+  defaultConfigs           Json
+  webhooks                 String[]
+  category                 ExtensionCategory
+  extensionBySubsidiary    ExtensionBySubsidiary[]
+
+  @@index([slug])
+}
+
+model ExtensionBySubsidiary {
+  id                  Int               @id @default(autoincrement())
+  externalReference   String            @unique @default(uuid())
+  externalId          String?
+  extension           Extension         @relation(fields: [extensionId], references: [id])
+  extensionId         Int
+  companySubsidiary   CompanySubsidiary @relation(fields: [companySubsidiaryId], references: [id])
+  companySubsidiaryId Int
+  name                String
+  isActive            Boolean           @default(true)
+  config              Json
+  createdByUser       User              @relation(fields: [userId], references: [id])
+  userId              Int
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  webhooks           Webhooks[]
+
+  @@index([externalReference])
+  @@index([externalId])
+  @@index([companySubsidiaryId])
+  @@index([companySubsidiaryId, isActive])
+  @@index([isActive])
+}
+
+enum WebhookType {
+  MESSAGE_RECEIVED
+  MESSAGE_REPLY
+  MENU_CREATED
+  MENU_UPDATED
+  MENU_AI_TRAINED
+  ORDER_CREATED
+  ORDER_UPDATED
+  ORDER_CANCELED
+}
+
+model Webhooks {
+  id                             Int                    @id @default(autoincrement())
+  companySubsidiary              CompanySubsidiary      @relation(fields: [companySubsidiaryId], references: [id])
+  companySubsidiaryId            Int
+  type                           WebhookType            
+  name                           String
+  isHidden                       Boolean                @default(false)
+  activated                      Boolean                @default(true)
+  sendEmail                      Boolean                @default(false)
+  sendAPI                        Boolean                @default(false)
+  sendSMS                        Boolean                @default(false)
+  sendWhatsapp                   Boolean                @default(false)
+  convertPayloadToSend           Boolean                @default(false)
+  urlToIntegrate                 String?
+  jsToConvertPayload             String?
+  headersToSendPayload           Json?
+  variables                      Json?
+  emailSendToClient              Boolean                @default(false)
+  emailSendTo                    String?
+  smsSendToClient                Boolean                @default(false)
+  smsSendTo                      String?
+  whatsappSendToClient           Boolean                @default(false)
+  whatsappSendTo                 String?
+  emailSubject                   String?
+  emailNotificationTemplate      Template?  @relation("webhook_email_template", fields: [emailNotificationTemplateId], references: [id])
+  emailNotificationTemplateId    Int?
+  smsNotificationTemplate        Template?  @relation("webhook_sms_template", fields: [smsNotificationTemplateId], references: [id])
+  smsNotificationTemplateId      Int?
+  whatsappNotificationTemplate   Template?  @relation("webhook_whatsapp_template", fields: [whatsappNotificationTemplateId], references: [id])
+  whatsappNotificationTemplateId Int?
+  createdAt                      DateTime               @default(now())
+  updatedAt                      DateTime               @updatedAt
+  automationConditions           AutomationCondition[]
+  extensionBySubsidiary          ExtensionBySubsidiary? @relation(fields: [extensionBySubsidiaryId], references: [id], onDelete: Cascade)
+  extensionBySubsidiaryId        Int?
+
+  @@index([companySubsidiaryId, type])
+  @@index([companySubsidiaryId, isHidden])
+}
+
+enum AutomationConditionTarget {
+  payloadReceived
+  message
+  reply
+  menu
+  order
+  company
+  subsidiary
+}
+
+model AutomationCondition {
+  id                    Int                         @id @default(autoincrement())
+  companySubsidiary     CompanySubsidiary           @relation(fields: [companySubsidiaryId], references: [id])
+  companySubsidiaryId   Int
+  title                 String
+  description           String
+  target                AutomationConditionTarget   @default(payloadReceived)
+  field                 String
+  condition             String
+  value                 String
+  createdAt             DateTime                    @default(now())
+  updatedAt             DateTime                    @updatedAt
+  webhook               Webhooks?                    @relation(fields: [webhookId], references: [id])
+  webhookId             Int?
+
+  @@index([companySubsidiaryId])
+}
+
+enum TemplateType {
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+model Template {
+  id                  Int                      @id @default(autoincrement())
+  externalReference   String                   @unique @default(uuid())
+  type                TemplateType
+  companySubsidiary   CompanySubsidiary?        @relation(fields: [companySubsidiaryId], references: [id])
+  companySubsidiaryId Int?
+  name                String
+  content             String
+  language String
+  webhooksEmail      Webhooks[]                @relation("webhook_email_template")
+  webhooksSms        Webhooks[]                @relation("webhook_sms_template")
+  webhooksWhatsapp   Webhooks[]                @relation("webhook_whatsapp_template")
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  @@index([type])
+  @@index([name])
+  @@index([name, companySubsidiaryId])
+  @@index([companySubsidiaryId])
+  @@index([companySubsidiaryId, type])
+}
+
+model Customer {
+  id                Int          @id @default(autoincrement())
+  externalReference String       @unique @default(cuid())
+  type              CustomerType @default(PERSON)
+
+  legalName      String
+  fantasyName    String
+  identifier     String
+  identifierType CustomerIdentifierType
+  email          String?
+  phone          String?
+
+  countPaidTransactions Int      @default(0)
+  lastTransactionAt     DateTime @default(now())
+
+  addressId Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  address           Address?             @relation(fields: [addressId], references: [id])
+  appInfo                       AppInfo?
+
+  @@unique([type, identifier, identifierType])
+  @@index([type, identifier, identifierType])
+  @@index([identifier])
+  CompanySubsidiary CompanySubsidiary[]
+}
+
+enum CustomerType {
+  COMPANY
+  PERSON
+}
+
+enum CustomerIdentifierType {
+  ID
+  PASSPORT
+  COMPANY_REGISTRATION
+}
+
+model AppInfo {
+  id         Int     @id @default(autoincrement())
+  customerId     Int     @unique
+  name       String?
+  version    String?
+  blurHeight String?
+
+  notificationType       String?
+  notificationToken      String?
+  notificationPermission String?
+
+  locationPermission String?
+  locationLatitude   String?
+  locationLongitude  String?
+  locationAltitude   String?
+
+  device      String?
+  deviceName  String?
+  deviceType  String?
+  deviceModel String?
+
+  osName    String?
+  osVersion String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id])
+}
+
+enum ChatStatus {
+  ACTIVE
+  RESOLVED
+}
+
+enum ChatOrigin {
+  WEBSITE
+  APP_MOBILE
+  INSTAGRAM
+  FACEBOOK_MESSENGER
+  SMS
+  WHATSAPP
+}
+
+model Chat {
+  id                  Int               @id @default(autoincrement())
+  externalReference   String            @unique @default(uuid())
+  companySubsidiary   CompanySubsidiary @relation(fields: [companySubsidiaryId], references: [id])
+  companySubsidiaryId Int
+  status              ChatStatus        @default(ACTIVE)
+  origin              ChatOrigin        @default(WEBSITE)
+  name                String
+  identifier          String
+  pictureUrl          String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  assignedUsers       ChatAssignedUsers[]
+  messages            ChatMessage[]
+
+  @@index([externalReference])
+  @@index([companySubsidiaryId])
+}
+
+model ChatAssignedUsers {
+  id        Int      @id @default(autoincrement())
+  chat      Chat     @relation(fields: [chatId], references: [id])
+  chatId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum ChatMessageSender {
+  CUSTOMER
+  SYSTEM
+  USER
+}
+
+model ChatMessage {
+  id        Int               @id @default(autoincrement())
+  chat      Chat              @relation(fields: [chatId], references: [id])
+  chatId    Int
+  sender    ChatMessageSender @default(CUSTOMER)
+  user      User?              @relation(fields: [userId], references: [id])
+  userId    Int?
+  message   String
+  imageUrl  String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([chatId, createdAt])
+  @@index([chatId])
+  @@index([createdAt])
+}

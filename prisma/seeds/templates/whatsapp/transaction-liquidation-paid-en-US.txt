@@ -1,0 +1,8 @@
+*LatteChat*
+You have successfully received a transfer of {{formattedOriginalValue}}!
+
+Transaction: *{{transactionExternalReference}}*
+
+You can see more details at the link: {{transactionUrl}}
+
+> For customer service inquiries, please contact customer support at {{supportEmail}}. Please include your reference code {{transactionExternalReference}}.

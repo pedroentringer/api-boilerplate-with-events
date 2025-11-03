@@ -1,0 +1,1 @@
+LatteChat: você tem links expirados. Se eles não forem pagos dentro de {{removeInDays}} dias, eles serão removidos da plataforma.

@@ -1,0 +1,37 @@
+services:
+  lattechat:
+    container_name: lattechat
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    env_file:
+      - ./.env
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+      - redis
+
+  postgres:
+    container_name: db-postgres
+    image: postgres
+    restart: always
+    environment:
+      - POSTGRES_USER=lattechat
+      - POSTGRES_PASSWORD=123456
+      - POSTGRES_DB=lattechat
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./scripts/backup.sql:/docker-entrypoint-initdb.d/backup.sql:ro
+
+  redis:
+    container_name: db-redis
+    image: redis
+    restart: always
+    environment:
+    - REDIS_PASSWORD=0190cb11-a782-7e88-ba0b-e77d624a5fd2
+    ports:
+    - "6379:6379"
+    command: redis-server --appendonly yes --replica-read-only no
